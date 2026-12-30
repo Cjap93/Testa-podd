@@ -43,6 +43,12 @@
         license="Apache 2.0"
         licenseText="LICENSE_APACHE-2.0.txt" />
     <library
+        name="Familjen Grotesk"
+        author="Familjen STHLM AB"
+        website="https://github.com/Familjen-Sthlm/Familjen-Grotesk"
+        license="OFL 1.1"
+        licenseText="LICENSE_FAMILJEN_GROTESK.txt" />
+    <library
         name="Glide"
         author="bumptech"
         website="https://github.com/bumptech/glide"

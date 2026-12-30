@@ -8,12 +8,14 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -21,6 +23,7 @@ import android.widget.LinearLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
+import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.BlendModeColorFilterCompat;
 import androidx.core.graphics.BlendModeCompat;
@@ -35,7 +38,7 @@ import androidx.media3.ui.AspectRatioFrameLayout;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.RequestBuilder;
 import com.bumptech.glide.load.resource.bitmap.FitCenter;
-import com.bumptech.glide.load.resource.bitmap.RoundedCorners;
+import com.bumptech.glide.load.resource.bitmap.GranularRoundedCorners;
 import com.bumptech.glide.request.RequestOptions;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.common.util.concurrent.ListenableFuture;
@@ -59,6 +62,7 @@ import de.danoeh.antennapod.ui.chapters.ChapterUtils;
 import de.danoeh.antennapod.ui.screen.chapter.ChaptersFragment;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.ui.common.DateFormatter;
+import de.danoeh.antennapod.ui.common.ThemeUtils;
 import de.danoeh.antennapod.databinding.CoverFragmentBinding;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.model.feed.Chapter;
@@ -108,7 +112,7 @@ public class CoverFragment extends Fragment {
         viewBinding.openDescription.setOnClickListener(view -> ((AudioPlayerFragment) requireParentFragment())
                 .scrollToPage(AudioPlayerFragment.POS_DESCRIPTION, true));
         ColorFilter colorFilter = BlendModeColorFilterCompat.createBlendModeColorFilterCompat(
-                viewBinding.txtvPodcastTitle.getCurrentTextColor(), BlendModeCompat.SRC_IN);
+                viewBinding.shownotesLabel.getCurrentTextColor(), BlendModeCompat.SRC_IN);
         viewBinding.butNextChapter.setColorFilter(colorFilter);
         viewBinding.butPrevChapter.setColorFilter(colorFilter);
         viewBinding.descriptionIcon.setColorFilter(colorFilter);
@@ -122,6 +126,18 @@ public class CoverFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         configureForOrientation(getResources().getConfiguration());
+        viewBinding.coverHolder.addOnLayoutChangeListener((v, left, top, right, bottom,
+                oldLeft, oldTop, oldRight, oldBottom) -> updateHorizon());
+    }
+
+    private void updateHorizon() {
+        if (viewBinding == null || getParentFragment() == null) {
+            return;
+        }
+        boolean isPortrait = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+        boolean isCoverShown = viewBinding.imgvCover.getVisibility() == View.VISIBLE;
+        ((AudioPlayerFragment) getParentFragment()).setCoverHorizon(
+                viewBinding.coverHolder.getBottom(), isPortrait && isCoverShown);
     }
 
     private void loadMediaInfo() {
@@ -244,6 +260,12 @@ public class CoverFragment extends Fragment {
             viewBinding.butNextChapter.setVisibility(View.VISIBLE);
         }
 
+        Chapter chapter = getCurrentChapter();
+        boolean hasChapterTitle = !isCompact(getResources().getConfiguration())
+                && chapter != null && !TextUtils.isEmpty(chapter.getTitle());
+        viewBinding.txtvChapterTitle.setVisibility(hasChapterTitle ? View.VISIBLE : View.GONE);
+        viewBinding.txtvChapterTitle.setText(hasChapterTitle ? chapter.getTitle() : null);
+
         displayCoverImage();
     }
 
@@ -359,6 +381,7 @@ public class CoverFragment extends Fragment {
             releaseVideoPlayer();
             viewBinding.videoPlayerView.setVisibility(View.GONE);
             viewBinding.imgvCover.setVisibility(View.VISIBLE);
+            updateHorizon();
             return;
         }
         if (isResumed() && controllerFuture == null) {
@@ -391,6 +414,7 @@ public class CoverFragment extends Fragment {
     private void setVideoFrameVisible(boolean visible) {
         viewBinding.videoPlayerView.findViewById(R.id.exo_content_frame).setAlpha(visible ? 1 : 0);
         viewBinding.imgvCover.setVisibility(visible ? View.GONE : View.VISIBLE);
+        updateHorizon();
     }
 
     @Override
@@ -438,10 +462,11 @@ public class CoverFragment extends Fragment {
     }
 
     private void displayCoverImage() {
+        float cornerRadius = 10 * getResources().getDisplayMetrics().density;
         RequestOptions options = new RequestOptions()
                 .dontAnimate()
                 .transform(new FitCenter(),
-                        new RoundedCorners((int) (16 * getResources().getDisplayMetrics().density)));
+                        new GranularRoundedCorners(cornerRadius, cornerRadius, 0, 0));
 
         RequestBuilder<Drawable> cover = Glide.with(this)
                 .load(media.getImageLocation())
@@ -469,6 +494,10 @@ public class CoverFragment extends Fragment {
         configureForOrientation(newConfig);
     }
 
+    private boolean isCompact(Configuration configuration) {
+        return configuration.orientation != Configuration.ORIENTATION_PORTRAIT && configuration.screenHeightDp < 480;
+    }
+
     private void configureForOrientation(Configuration newConfig) {
         boolean isPortrait = newConfig.orientation == Configuration.ORIENTATION_PORTRAIT;
 
@@ -483,12 +512,27 @@ public class CoverFragment extends Fragment {
             viewBinding.coverFragmentTextContainer.setLayoutParams(new LinearLayout.LayoutParams(0, MATCH_PARENT, 1));
         }
 
-        ((ViewGroup) viewBinding.episodeDetails.getParent()).removeView(viewBinding.episodeDetails);
-        if (isPortrait) {
-            viewBinding.coverFragment.addView(viewBinding.episodeDetails);
-        } else {
-            viewBinding.coverFragmentTextContainer.addView(viewBinding.episodeDetails);
-        }
+        float density = getResources().getDisplayMetrics().density;
+        viewBinding.coverFragmentTextContainer.setPaddingRelative((int) (24 * density),
+                (int) ((isPortrait ? 44 : 0) * density), (int) (24 * density), 0);
+        viewBinding.coverFragmentTextContainer.setBackgroundColor(isPortrait
+                ? ThemeUtils.getColorFromAttr(getContext(), R.attr.player_sea) : Color.TRANSPARENT);
+        boolean isCompact = isCompact(newConfig);
+        viewBinding.txtvEpisodeTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, isCompact ? 20 : 26);
+        viewBinding.txtvEpisodeTitle.setMaxLines(isCompact ? 1 : 2);
+        viewBinding.txtvPodcastTitle.setMaxLines(isCompact ? 1 : 2);
+        ((LinearLayout.LayoutParams) viewBinding.episodeDetails.getLayoutParams()).topMargin =
+                (int) ((isCompact ? 4 : 16) * density);
+        int titleColor = ThemeUtils.getColorFromAttr(getContext(),
+                isPortrait ? R.attr.player_on_sea : R.attr.player_on_sky);
+        viewBinding.txtvEpisodeTitle.setTextColor(titleColor);
+        viewBinding.txtvChapterTitle.setTextColor(titleColor);
+        viewBinding.txtvPodcastTitle.setTextColor(ThemeUtils.getColorFromAttr(getContext(),
+                isPortrait ? R.attr.player_on_sea_secondary : R.attr.player_on_sky));
+        ConstraintLayout.LayoutParams coverParams =
+                (ConstraintLayout.LayoutParams) viewBinding.imgvCover.getLayoutParams();
+        coverParams.matchConstraintPercentHeight = isPortrait ? 0.5f : 0.9f;
+        viewBinding.imgvCover.setLayoutParams(coverParams);
     }
 
     private boolean copyText(String text) {
