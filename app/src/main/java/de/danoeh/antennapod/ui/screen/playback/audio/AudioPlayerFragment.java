@@ -75,7 +75,7 @@ import io.reactivex.rxjava3.schedulers.Schedulers;
  * Shows the audio player.
  */
 public class AudioPlayerFragment extends Fragment implements
-        ChapterSeekBar.OnSeekBarChangeListener, MaterialToolbar.OnMenuItemClickListener {
+        SeekBar.OnSeekBarChangeListener, MaterialToolbar.OnMenuItemClickListener {
     public static final String TAG = "AudioPlayerFragment";
     public static final int POS_COVER = 0;
     public static final int POS_DESCRIPTION = 1;
@@ -85,7 +85,8 @@ public class AudioPlayerFragment extends Fragment implements
     private ViewPager2 pager;
     private TextView txtvPosition;
     private TextView txtvLength;
-    private ChapterSeekBar sbPosition;
+    private SunSeekBar sbPosition;
+    private View timesLayout;
     private ImageButton butRev;
     private TextView txtvRev;
     private PlayButton butPlay;
@@ -100,6 +101,9 @@ public class AudioPlayerFragment extends Fragment implements
     private FeedMedia currentMedia;
     private Disposable disposable;
     private boolean showTimeLeft;
+    private int coverHorizon = 0;
+    private boolean isArcShown = false;
+    private float pageOffset = 0;
     private boolean seekedToChapterStart = false;
     private int currentChapterIndex = -1;
 
@@ -124,6 +128,7 @@ public class AudioPlayerFragment extends Fragment implements
 
         txtvPlaybackSpeed = root.findViewById(R.id.txtvPlaybackSpeed);
         sbPosition = root.findViewById(R.id.sbPosition);
+        timesLayout = root.findViewById(R.id.times_layout);
         txtvPosition = root.findViewById(R.id.txtvPosition);
         txtvLength = root.findViewById(R.id.txtvLength);
         butRev = root.findViewById(R.id.butRev);
@@ -148,6 +153,12 @@ public class AudioPlayerFragment extends Fragment implements
         pager.setOffscreenPageLimit(NUM_CONTENT_FRAGMENTS);
         pager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
             @Override
+            public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
+                pageOffset = Math.min(1, position + positionOffset);
+                updateHorizon();
+            }
+
+            @Override
             public void onPageSelected(int position) {
                 pager.post(() -> {
                     if (getActivity() != null) {
@@ -159,6 +170,21 @@ public class AudioPlayerFragment extends Fragment implements
         });
 
         return root;
+    }
+
+    void setCoverHorizon(int horizon, boolean showArc) {
+        coverHorizon = horizon;
+        isArcShown = showArc;
+        updateHorizon();
+    }
+
+    private void updateHorizon() {
+        if (pager == null || pager.getHeight() == 0) {
+            return;
+        }
+        float horizon = coverHorizon + pageOffset * (pager.getHeight() - coverHorizon);
+        sbPosition.setHorizon(horizon, isArcShown ? 1 - pageOffset : 0);
+        timesLayout.setTranslationY(horizon - pager.getHeight());
     }
 
     private void setChapterDividers() {
@@ -423,7 +449,6 @@ public class AudioPlayerFragment extends Fragment implements
                     final int positionFinal = position;
                     PlaybackController.bindToMedia3Service(getContext(), controller ->
                             controller.seekTo(positionFinal));
-                    sbPosition.highlightCurrentChapter();
                 }
                 txtvSeek.setText(currentMedia.getChapters().get(newChapterIndex).getTitle()
                                 + "\n" + Converter.getDurationStringLong(position));
@@ -555,6 +580,10 @@ public class AudioPlayerFragment extends Fragment implements
         }
 
         pager.setCurrentItem(page, smoothScroll);
+        if (!smoothScroll) {
+            pageOffset = page;
+            updateHorizon();
+        }
 
         Fragment visibleChild = getChildFragmentManager().findFragmentByTag("f" + POS_DESCRIPTION);
         if (visibleChild instanceof ItemDescriptionFragment) {

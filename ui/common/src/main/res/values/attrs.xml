@@ -11,6 +11,14 @@
     <attr name="icon_green" format="color" />
     <attr name="icon_purple" format="color" />
     <attr name="icon_gray" format="color" />
+    <attr name="player_sky" format="color" />
+    <attr name="player_on_sky" format="color" />
+    <attr name="player_sea" format="color" />
+    <attr name="player_on_sea" format="color" />
+    <attr name="player_on_sea_secondary" format="color" />
+    <attr name="player_sea_button" format="color" />
+    <attr name="player_sun" format="color" />
+    <attr name="player_on_sun" format="color" />
 
     <declare-styleable name="NestedScrollableHost">
         <attr name="scrollDirection" format="enum">

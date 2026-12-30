@@ -11,18 +11,18 @@
     <color name="feed_text_bg">#55333333</color>
 
     <!-- Theme colors -->
-    <color name="background_light">#F8F9FF</color>
-    <color name="background_elevated_light">#EFEEEE</color>
-    <color name="background_darktheme">#101418</color>
-    <color name="background_elevated_darktheme">#2D3337</color>
+    <color name="background_light">#F4F8F6</color>
+    <color name="background_elevated_light">#E9F1EE</color>
+    <color name="background_darktheme">#0F2024</color>
+    <color name="background_elevated_darktheme">#213C42</color>
     <color name="non_square_icon_background">#22777777</color>
     <color name="seek_background_light">#90000000</color>
     <color name="seek_background_dark">#905B5B5B</color>
-    <color name="text_color_secondary_light">#444444</color>
-    <color name="text_color_secondary_dark">#cccccc</color>
+    <color name="text_color_secondary_light">#4B6663</color>
+    <color name="text_color_secondary_dark">#A3BAB8</color>
 
-    <color name="accent_light">#0078C2</color>
-    <color name="accent_dark">#3D8BFF</color>
+    <color name="accent_light">#1D5557</color>
+    <color name="accent_dark">#FF9A70</color>
 
     <color name="gradient_000">#364ff3</color>
     <color name="gradient_025">#2E6FF6</color>
